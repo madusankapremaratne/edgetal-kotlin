@@ -9,8 +9,11 @@ import '../../core/theme/app_spacing.dart';
 import '../../core/theme/theme_x.dart';
 import '../../core/widgets/app_widgets.dart';
 import '../../core/widgets/feature_guide_overlay.dart';
+import '../../data/models/job_candidate_link.dart';
 import '../../data/models/resume.dart';
 import '../../domain/guide/in_app_guide_service.dart';
+import '../jobs/jobs_controller.dart';
+import '../jobs/stage_colors.dart';
 import '../shared/page_scaffold.dart';
 import 'candidates_controller.dart';
 
@@ -65,6 +68,7 @@ class _CandidatesScreenState extends ConsumerState<CandidatesScreen> {
   Widget build(BuildContext context) {
     final state = ref.watch(candidatesControllerProvider);
     final controller = ref.read(candidatesControllerProvider.notifier);
+    final jobsState = ref.watch(jobsControllerProvider);
     // Kicks off the one-time embedder reconciliation (offline → on-device).
     ref.watch(startupReconcileProvider);
 
@@ -87,6 +91,7 @@ class _CandidatesScreenState extends ConsumerState<CandidatesScreen> {
                 key: const ValueKey('content'),
                 state: state,
                 controller: controller,
+                jobsState: jobsState,
               ),
       ),
     );
@@ -94,10 +99,16 @@ class _CandidatesScreenState extends ConsumerState<CandidatesScreen> {
 }
 
 class _CandidatesList extends StatelessWidget {
-  const _CandidatesList({super.key, required this.state, required this.controller});
+  const _CandidatesList({
+    super.key,
+    required this.state,
+    required this.controller,
+    required this.jobsState,
+  });
 
   final CandidatesState state;
   final CandidatesController controller;
+  final JobsState jobsState;
 
   @override
   Widget build(BuildContext context) {
@@ -262,7 +273,7 @@ class _CandidatesList extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              '3',
+                              '${jobsState.links.map((l) => l.candidateId).toSet().length}',
                               style: context.text.headlineMedium?.copyWith(
                                 fontWeight: FontWeight.bold,
                                 color: Colors.white,
@@ -365,6 +376,7 @@ class _CandidatesList extends StatelessWidget {
                 index: i,
                 child: _CandidateCard(
                   resume: resume,
+                  stage: _latestStage(resume.id),
                   onTap: () => context.push('/candidate/${resume.id}'),
                   onDelete: () => _confirmDelete(context, controller, resume),
                 ),
@@ -374,6 +386,20 @@ class _CandidatesList extends StatelessWidget {
           ),
       ],
     );
+  }
+
+  /// Most-recently-updated pipeline stage for [resumeId] across every job it's
+  /// shortlisted for, or null if it isn't in any pipeline.
+  String? _latestStage(int resumeId) {
+    final candidateId = resumeId.toString();
+    JobCandidateLink? latest;
+    for (final link in jobsState.links) {
+      if (link.candidateId != candidateId) continue;
+      if (latest == null || link.updatedAt.isAfter(latest.updatedAt)) {
+        latest = link;
+      }
+    }
+    return latest?.stage;
   }
 
   Future<void> _confirmDelete(
@@ -414,11 +440,13 @@ class _CandidatesList extends StatelessWidget {
 class _CandidateCard extends StatelessWidget {
   const _CandidateCard({
     required this.resume,
+    required this.stage,
     required this.onTap,
     required this.onDelete,
   });
 
   final Resume resume;
+  final String? stage;
   final VoidCallback onTap;
   final VoidCallback onDelete;
 
@@ -449,6 +477,16 @@ class _CandidateCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
+                    if (stage != null) ...[
+                      AppPill(
+                        label: stage!,
+                        color: stageColors[stage],
+                        background:
+                            (stageColors[stage] ?? context.colors.border)
+                                .withValues(alpha: 0.12),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                    ],
                     if (resume.isEmbedded)
                       AppPill(
                         label: 'Indexed',

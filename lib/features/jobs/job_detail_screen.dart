@@ -10,7 +10,10 @@ import '../../data/models/job_candidate_link.dart';
 import '../../data/models/resume.dart';
 import '../candidates/candidates_controller.dart';
 import '../shared/page_scaffold.dart';
+import 'job_form_dialog.dart';
+import 'job_match_provider.dart';
 import 'jobs_controller.dart';
+import 'stage_colors.dart';
 
 class JobDetailScreen extends ConsumerStatefulWidget {
   const JobDetailScreen({super.key, required this.jobId});
@@ -39,58 +42,73 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen>
   @override
   Widget build(BuildContext context) {
     final jobsState = ref.watch(jobsControllerProvider);
-    final job = jobsState.jobs.firstWhere(
-      (j) => j.id == widget.jobId,
-      orElse: () => JobRole(
-        id: widget.jobId,
-        title: 'Job Role Not Found',
-        company: '',
-        description: '',
-      ),
-    );
+    final job = jobsState.jobs.cast<JobRole?>().firstWhere(
+          (j) => j?.id == widget.jobId,
+          orElse: () => null,
+        );
 
-    final candidatesState = ref.watch(candidatesControllerProvider);
     final jobLinks = jobsState.links.where((l) => l.jobId == widget.jobId).toList();
 
     return PageScaffold(
-      title: job.title,
-      subtitle: '${job.company} · ${job.location} (${job.employmentType})',
+      title: job?.title ?? 'Job Role Not Found',
+      subtitle: job == null
+          ? null
+          : '${job.company} · ${job.location} (${job.employmentType})',
       leading: IconButton(
         icon: const Icon(Icons.arrow_back),
         onPressed: () => Navigator.pop(context),
       ),
-      scrollableBody: false,
-      body: Column(
-        children: [
-          TabBar(
-            controller: _tabController,
-            tabs: [
-              const Tab(text: 'Overview'),
-              Tab(text: 'AI Matches (${candidatesState.resumes.length})'),
-              Tab(text: 'Pipeline (${jobLinks.length})'),
-            ],
+      actions: [
+        if (job != null)
+          IconButton(
+            tooltip: 'Edit job',
+            onPressed: () async {
+              final result = await showJobFormDialog(context, existing: job);
+              if (result == null) return;
+              await ref.read(jobsControllerProvider.notifier).updateJob(
+                    id: job.id,
+                    title: result.title,
+                    company: result.company,
+                    description: result.description,
+                    requiredSkills: result.requiredSkills,
+                    location: result.location,
+                    employmentType: result.employmentType,
+                    status: result.status,
+                  );
+            },
+            icon: const Icon(Icons.edit_outlined),
           ),
-          const SizedBox(height: AppSpacing.md),
-          Expanded(
-            child: TabBarView(
-              controller: _tabController,
+      ],
+      scrollableBody: false,
+      body: job == null
+          ? const Center(child: Text('Job not found'))
+          : Column(
               children: [
-                _JobOverviewTab(job: job),
-                _JobAiMatchesTab(
-                  job: job,
-                  resumes: candidatesState.resumes,
-                  links: jobLinks,
+                TabBar(
+                  controller: _tabController,
+                  tabs: [
+                    const Tab(text: 'Overview'),
+                    const Tab(text: 'AI Matches'),
+                    Tab(text: 'Pipeline (${jobLinks.length})'),
+                  ],
                 ),
-                _JobPipelineTab(
-                  job: job,
-                  resumes: candidatesState.resumes,
-                  links: jobLinks,
+                const SizedBox(height: AppSpacing.md),
+                Expanded(
+                  child: TabBarView(
+                    controller: _tabController,
+                    children: [
+                      _JobOverviewTab(job: job),
+                      _JobAiMatchesTab(job: job, links: jobLinks),
+                      _JobPipelineTab(
+                        job: job,
+                        links: jobLinks,
+                        resumes: ref.watch(candidatesControllerProvider).resumes,
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -199,97 +217,117 @@ class _DetailChip extends StatelessWidget {
   }
 }
 
+/// Ranks the whole talent pool by relevance to [job] (via [jobMatchesProvider]
+/// — on-device vector search against the job's title/description/required
+/// skills) instead of listing every candidate in arbitrary order.
 class _JobAiMatchesTab extends ConsumerWidget {
-  const _JobAiMatchesTab({
-    required this.job,
-    required this.resumes,
-    required this.links,
-  });
+  const _JobAiMatchesTab({required this.job, required this.links});
 
   final JobRole job;
-  final List<Resume> resumes;
   final List<JobCandidateLink> links;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (resumes.isEmpty) {
-      return Center(
-        child: Text('No candidates in database yet. Import resumes to view matches.',
-            style: context.text.bodyMedium),
-      );
-    }
+    final matchesAsync = ref.watch(jobMatchesProvider(job.id));
 
-    return ListView.builder(
-      itemCount: resumes.length,
-      itemBuilder: (context, index) {
-        final resume = resumes[index];
-        final existingLink = links.cast<JobCandidateLink?>().firstWhere(
-              (l) => l?.candidateId == resume.id.toString(),
-              orElse: () => null,
-            );
+    return matchesAsync.when(
+      loading: () => const Center(child: LoadingDots()),
+      error: (e, _) => Center(
+        child: Text('Could not rank candidates: $e', style: context.text.bodyMedium),
+      ),
+      data: (matches) {
+        if (matches.isEmpty) {
+          return Center(
+            child: Text('No candidates in database yet. Import resumes to view matches.',
+                style: context.text.bodyMedium),
+          );
+        }
 
-        return AppCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
+        return ListView.builder(
+          itemCount: matches.length,
+          itemBuilder: (context, index) {
+            final match = matches[index];
+            final resume = match.resume;
+            final existingLink = links.cast<JobCandidateLink?>().firstWhere(
+                  (l) => l?.candidateId == resume.id.toString(),
+                  orElse: () => null,
+                );
+            final pct = (match.score * 100).round();
+
+            return AppCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  CircleAvatar(
-                    backgroundColor: context.colors.brandSubtle,
-                    child: Text(
-                      resume.fullName.isEmpty ? '?' : resume.fullName[0],
-                      style: TextStyle(color: context.colors.brand, fontWeight: FontWeight.bold),
-                    ),
+                  Row(
+                    children: [
+                      CircleAvatar(
+                        backgroundColor: context.colors.brandSubtle,
+                        child: Text(
+                          resume.fullName.isEmpty ? '?' : resume.fullName[0],
+                          style: TextStyle(
+                              color: context.colors.brand, fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(resume.fullName, style: context.text.titleSmall),
+                            Text(resume.email, style: context.text.bodySmall),
+                          ],
+                        ),
+                      ),
+                      if (match.score > 0) ...[
+                        AppPill(
+                          label: '$pct% match',
+                          color: pct >= 60 ? context.colors.privacy : context.colors.warning,
+                          background: pct >= 60
+                              ? context.colors.privacySubtle
+                              : context.colors.warningSubtle,
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                      ],
+                      if (existingLink != null)
+                        AppPill(
+                          label: existingLink.stage,
+                          color: AppPalette.privacyEmerald,
+                          background: AppPalette.privacyEmerald.withValues(alpha: 0.12),
+                        )
+                      else
+                        PopupMenuButton<String>(
+                          icon: const Icon(Icons.person_add_alt_1, size: 20),
+                          tooltip: 'Assign to stage',
+                          onSelected: (stage) {
+                            ref.read(jobsControllerProvider.notifier).assignCandidateToJob(
+                                  jobId: job.id,
+                                  candidateId: resume.id.toString(),
+                                  stage: stage,
+                                  fitScore: match.score,
+                                );
+                          },
+                          itemBuilder: (context) => [
+                            for (final stage in kJobStages)
+                              PopupMenuItem(value: stage, child: Text(stage)),
+                          ],
+                        ),
+                    ],
                   ),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                  if (resume.skillList.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    Wrap(
+                      spacing: 4,
+                      runSpacing: 4,
                       children: [
-                        Text(resume.fullName, style: context.text.titleSmall),
-                        Text(resume.email, style: context.text.bodySmall),
+                        for (final skill in resume.skillList.take(4))
+                          AppPill(label: skill, color: context.colors.textSecondary),
                       ],
                     ),
-                  ),
-                  if (existingLink != null)
-                    AppPill(
-                      label: existingLink.stage,
-                      color: AppPalette.privacyEmerald,
-                      background: AppPalette.privacyEmerald.withValues(alpha: 0.12),
-                    )
-                  else
-                    PopupMenuButton<String>(
-                      icon: const Icon(Icons.person_add_alt_1, size: 20),
-                      tooltip: 'Assign to stage',
-                      onSelected: (stage) {
-                        ref.read(jobsControllerProvider.notifier).assignCandidateToJob(
-                              jobId: job.id,
-                              candidateId: resume.id.toString(),
-                              stage: stage,
-                            );
-                      },
-                      itemBuilder: (context) => [
-                        const PopupMenuItem(value: 'Shortlisted', child: Text('Shortlisted')),
-                        const PopupMenuItem(value: 'Interviewing', child: Text('Interviewing')),
-                        const PopupMenuItem(value: 'Offer', child: Text('Offer')),
-                        const PopupMenuItem(value: 'Placed', child: Text('Placed')),
-                      ],
-                    ),
+                  ],
                 ],
               ),
-              if (resume.skillList.isNotEmpty) ...[
-                const SizedBox(height: AppSpacing.sm),
-                Wrap(
-                  spacing: 4,
-                  runSpacing: 4,
-                  children: [
-                    for (final skill in resume.skillList.take(4))
-                      AppPill(label: skill, color: context.colors.textSecondary),
-                  ],
-                ),
-              ],
-            ],
-          ),
+            );
+          },
         );
       },
     );
@@ -297,15 +335,11 @@ class _JobAiMatchesTab extends ConsumerWidget {
 }
 
 class _JobPipelineTab extends ConsumerWidget {
-  const _JobPipelineTab({
-    required this.job,
-    required this.resumes,
-    required this.links,
-  });
+  const _JobPipelineTab({required this.job, required this.links, required this.resumes});
 
   final JobRole job;
-  final List<Resume> resumes;
   final List<JobCandidateLink> links;
+  final List<Resume> resumes;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -330,11 +364,9 @@ class _JobPipelineTab extends ConsumerWidget {
       );
     }
 
-    final stages = ['Shortlisted', 'Interviewing', 'Offer', 'Placed'];
-
     return ListView(
       children: [
-        for (final stage in stages) ...[
+        for (final stage in kJobStages) ...[
           _StageSection(
             stage: stage,
             job: job,
@@ -361,21 +393,6 @@ class _StageSection extends ConsumerWidget {
   final List<JobCandidateLink> links;
   final List<Resume> resumes;
 
-  Color _stageColor(String s) {
-    switch (s) {
-      case 'Shortlisted':
-        return AppPalette.oceanTeal;
-      case 'Interviewing':
-        return AppPalette.warmGold;
-      case 'Offer':
-        return AppPalette.vibrantAmber;
-      case 'Placed':
-        return AppPalette.privacyEmerald;
-      default:
-        return AppPalette.midnightNavy;
-    }
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return AppCard(
@@ -388,7 +405,7 @@ class _StageSection extends ConsumerWidget {
                 width: 10,
                 height: 10,
                 decoration: BoxDecoration(
-                  color: _stageColor(stage),
+                  color: stageColors[stage]!,
                   shape: BoxShape.circle,
                 ),
               ),
@@ -443,10 +460,8 @@ class _StageSection extends ConsumerWidget {
                         }
                       },
                       itemBuilder: (context) => [
-                        const PopupMenuItem(value: 'Shortlisted', child: Text('Move to Shortlisted')),
-                        const PopupMenuItem(value: 'Interviewing', child: Text('Move to Interviewing')),
-                        const PopupMenuItem(value: 'Offer', child: Text('Move to Offer')),
-                        const PopupMenuItem(value: 'Placed', child: Text('Move to Placed')),
+                        for (final s in kJobStages)
+                          PopupMenuItem(value: s, child: Text('Move to $s')),
                         const PopupMenuDivider(),
                         const PopupMenuItem(
                           value: 'Remove',

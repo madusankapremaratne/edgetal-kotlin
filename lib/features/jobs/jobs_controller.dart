@@ -4,6 +4,7 @@ import '../../app/providers.dart';
 import '../../data/models/job.dart';
 import '../../data/models/job_candidate_link.dart';
 import '../../domain/embedding/embedding_provider.dart';
+import 'stage_colors.dart';
 
 class JobsState {
   const JobsState({
@@ -121,10 +122,7 @@ class JobsController extends StateNotifier<JobsState> {
     required String location,
     required String employmentType,
   }) async {
-    List<double>? vec;
-    try {
-      vec = await _embedder.embedText('$title $description ${requiredSkills.join(" ")}');
-    } catch (_) {}
+    final vec = await _embedJob(title, description, requiredSkills);
 
     final newJob = JobRole(
       id: DateTime.now().millisecondsSinceEpoch.toString(),
@@ -139,6 +137,49 @@ class JobsController extends StateNotifier<JobsState> {
     );
 
     state = state.copyWith(jobs: [...state.jobs, newJob]);
+  }
+
+  /// Edits an existing job's details in place, re-embedding it so AI Matches
+  /// stays accurate when the title/description/required skills change.
+  Future<void> updateJob({
+    required String id,
+    required String title,
+    required String company,
+    required String description,
+    required List<String> requiredSkills,
+    required String location,
+    required String employmentType,
+    required String status,
+  }) async {
+    final vec = await _embedJob(title, description, requiredSkills);
+
+    final updatedJobs = state.jobs.map((job) {
+      if (job.id != id) return job;
+      return job.copyWith(
+        title: title,
+        company: company,
+        description: description,
+        requiredSkills: requiredSkills,
+        location: location,
+        employmentType: employmentType,
+        status: status,
+        embedding: vec ?? job.embedding,
+      );
+    }).toList();
+
+    state = state.copyWith(jobs: updatedJobs);
+  }
+
+  Future<List<double>?> _embedJob(
+    String title,
+    String description,
+    List<String> requiredSkills,
+  ) async {
+    try {
+      return await _embedder.embedText('$title $description ${requiredSkills.join(" ")}');
+    } catch (_) {
+      return null;
+    }
   }
 
   void assignCandidateToJob({
@@ -203,16 +244,12 @@ class JobsController extends StateNotifier<JobsState> {
   void _recalculateStageCounts(List<JobCandidateLink> newLinks) {
     final updatedJobs = state.jobs.map((job) {
       final jobLinks = newLinks.where((l) => l.jobId == job.id).toList();
-      final shortlisted = jobLinks.where((l) => l.stage == 'Shortlisted').length;
-      final interviewing = jobLinks.where((l) => l.stage == 'Interviewing').length;
-      final offer = jobLinks.where((l) => l.stage == 'Offer').length;
-      final placed = jobLinks.where((l) => l.stage == 'Placed').length;
-
       return job.copyWith(
-        shortlisted: shortlisted,
-        interviewing: interviewing,
-        offer: offer,
-        placed: placed,
+        shortlisted: jobLinks.where((l) => l.stage == kJobStages[0]).length,
+        interviewing: jobLinks.where((l) => l.stage == kJobStages[1]).length,
+        offer: jobLinks.where((l) => l.stage == kJobStages[2]).length,
+        placed: jobLinks.where((l) => l.stage == kJobStages[3]).length,
+        rejected: jobLinks.where((l) => l.stage == kJobStages[4]).length,
       );
     }).toList();
 

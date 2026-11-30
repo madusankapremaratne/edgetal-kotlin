@@ -8,6 +8,7 @@ import '../../core/theme/theme_x.dart';
 import '../../core/widgets/app_widgets.dart';
 import '../../data/models/job.dart';
 import '../shared/page_scaffold.dart';
+import 'job_form_dialog.dart';
 import 'jobs_controller.dart';
 
 class JobsScreen extends ConsumerWidget {
@@ -40,120 +41,17 @@ class JobsScreen extends ConsumerWidget {
     );
   }
 
-  void _showAddJobDialog(BuildContext context, WidgetRef ref) {
-    final titleController = TextEditingController();
-    final companyController = TextEditingController();
-    final descriptionController = TextEditingController();
-    final skillsController = TextEditingController();
-    final locationController = TextEditingController(text: 'Remote');
-    String employmentType = 'Full-Time';
-
-    showDialog(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setState) => AlertDialog(
-          title: const Text('Add New Job Role'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                TextField(
-                  controller: titleController,
-                  decoration: const InputDecoration(
-                    labelText: 'Job Title *',
-                    hintText: 'e.g. Senior Flutter Engineer',
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                TextField(
-                  controller: companyController,
-                  decoration: const InputDecoration(
-                    labelText: 'Company / Team',
-                    hintText: 'e.g. Mobile Engineering Team',
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                TextField(
-                  controller: locationController,
-                  decoration: const InputDecoration(
-                    labelText: 'Location',
-                    hintText: 'e.g. Remote or San Francisco, CA',
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                DropdownButtonFormField<String>(
-                  value: employmentType,
-                  decoration: const InputDecoration(labelText: 'Employment Type'),
-                  items: const [
-                    DropdownMenuItem(value: 'Full-Time', child: Text('Full-Time')),
-                    DropdownMenuItem(value: 'Contract', child: Text('Contract')),
-                    DropdownMenuItem(value: 'Part-Time', child: Text('Part-Time')),
-                  ],
-                  onChanged: (val) {
-                    if (val != null) setState(() => employmentType = val);
-                  },
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                TextField(
-                  controller: skillsController,
-                  decoration: const InputDecoration(
-                    labelText: 'Required Competencies (comma separated)',
-                    hintText: 'e.g. Flutter, Dart, iOS, MediaPipe',
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                TextField(
-                  controller: descriptionController,
-                  maxLines: 4,
-                  decoration: const InputDecoration(
-                    labelText: 'Job Description & Requirements *',
-                    hintText: 'Paste complete role responsibilities and requirements...',
-                  ),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: AppPalette.midnightNavy,
-              ),
-              onPressed: () async {
-                final title = titleController.text.trim();
-                final description = descriptionController.text.trim();
-                if (title.isNotEmpty && description.isNotEmpty) {
-                  final skills = skillsController.text
-                      .split(',')
-                      .map((s) => s.trim())
-                      .where((s) => s.isNotEmpty)
-                      .toList();
-
-                  await ref.read(jobsControllerProvider.notifier).addJob(
-                        title: title,
-                        company: companyController.text.trim().isEmpty
-                            ? 'Internal Team'
-                            : companyController.text.trim(),
-                        description: description,
-                        requiredSkills: skills,
-                        location: locationController.text.trim().isEmpty
-                            ? 'Remote'
-                            : locationController.text.trim(),
-                        employmentType: employmentType,
-                      );
-                  if (context.mounted) Navigator.pop(context);
-                }
-              },
-              child: const Text('Create Job'),
-            ),
-          ],
-        ),
-      ),
-    );
+  Future<void> _showAddJobDialog(BuildContext context, WidgetRef ref) async {
+    final result = await showJobFormDialog(context);
+    if (result == null) return;
+    await ref.read(jobsControllerProvider.notifier).addJob(
+          title: result.title,
+          company: result.company,
+          description: result.description,
+          requiredSkills: result.requiredSkills,
+          location: result.location,
+          employmentType: result.employmentType,
+        );
   }
 }
 
@@ -258,6 +156,13 @@ class _JobCard extends StatelessWidget {
                   color: AppPalette.privacyEmerald,
                   label: '${job.placed} placed',
                 ),
+                if (job.rejected > 0) ...[
+                  const SizedBox(width: 12),
+                  _StageDot(
+                    color: AppPalette.red500,
+                    label: '${job.rejected} rejected',
+                  ),
+                ],
               ],
             ),
           ],

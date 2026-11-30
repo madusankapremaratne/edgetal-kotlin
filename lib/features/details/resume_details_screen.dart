@@ -5,10 +5,14 @@ import 'package:go_router/go_router.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/theme_x.dart';
 import '../../core/widgets/app_widgets.dart';
+import '../../data/models/job.dart';
 import '../../data/models/resume.dart';
+import '../jobs/jobs_controller.dart';
+import '../jobs/stage_colors.dart';
 import '../shared/page_scaffold.dart';
 import 'analysis_sheet.dart';
 import 'details_controller.dart';
+import 'edit_candidate_sheet.dart';
 
 class ResumeDetailsScreen extends ConsumerWidget {
   const ResumeDetailsScreen({super.key, required this.resumeId, this.highlight});
@@ -21,6 +25,7 @@ class ResumeDetailsScreen extends ConsumerWidget {
     final state = ref.watch(
       detailsControllerProvider((id: resumeId, highlight: highlight)),
     );
+    final jobsState = ref.watch(jobsControllerProvider);
 
     return PageScaffold(
       title: 'Candidate profile',
@@ -28,6 +33,14 @@ class ResumeDetailsScreen extends ConsumerWidget {
         onPressed: () => context.pop(),
         icon: const Icon(Icons.arrow_back),
       ),
+      actions: [
+        if (state.resume != null)
+          IconButton(
+            tooltip: 'Edit candidate',
+            onPressed: () => showEditCandidateSheet(context, ref, state.resume!),
+            icon: const Icon(Icons.edit_outlined),
+          ),
+      ],
       scrollableBody: true,
       body: AnimatedSwitcher(
         duration: const Duration(milliseconds: 260),
@@ -50,7 +63,23 @@ class ResumeDetailsScreen extends ConsumerWidget {
                 message: state.error,
               );
             }
-            return _Profile(resume: state.resume!, highlight: state.highlight);
+            final candidateId = state.resume!.id.toString();
+            final pipelineEntries = [
+              for (final link in jobsState.links)
+                if (link.candidateId == candidateId)
+                  (
+                    jobTitle: jobsState.jobs.cast<JobRole?>().firstWhere(
+                          (j) => j?.id == link.jobId,
+                          orElse: () => null,
+                        )?.title ?? 'Unknown job',
+                    stage: link.stage,
+                  ),
+            ];
+            return _Profile(
+              resume: state.resume!,
+              highlight: state.highlight,
+              pipelineEntries: pipelineEntries,
+            );
           },
         ),
       ),
@@ -59,14 +88,19 @@ class ResumeDetailsScreen extends ConsumerWidget {
 }
 
 class _Profile extends StatelessWidget {
-  const _Profile({required this.resume, required this.highlight});
+  const _Profile({
+    required this.resume,
+    required this.highlight,
+    required this.pipelineEntries,
+  });
   final Resume resume;
   final String? highlight;
+  final List<({String jobTitle, String stage})> pipelineEntries;
 
   @override
   Widget build(BuildContext context) {
     final sections = <Widget>[
-      _HeaderCard(resume: resume),
+      _HeaderCard(resume: resume, pipelineEntries: pipelineEntries),
       if (resume.summary.isNotEmpty)
         _Section(
           title: 'Summary',
@@ -119,8 +153,9 @@ class _Profile extends StatelessWidget {
 }
 
 class _HeaderCard extends StatelessWidget {
-  const _HeaderCard({required this.resume});
+  const _HeaderCard({required this.resume, required this.pipelineEntries});
   final Resume resume;
+  final List<({String jobTitle, String stage})> pipelineEntries;
 
   @override
   Widget build(BuildContext context) {
@@ -151,6 +186,23 @@ class _HeaderCard extends StatelessWidget {
                 _ContactBit(icon: Icons.phone_outlined, text: resume.phoneNumber),
             ],
           ),
+          if (pipelineEntries.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.md),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
+              children: [
+                for (final entry in pipelineEntries)
+                  AppPill(
+                    label: '${entry.jobTitle} · ${entry.stage}',
+                    color: stageColors[entry.stage],
+                    background: (stageColors[entry.stage] ?? context.colors.border)
+                        .withValues(alpha: 0.12),
+                  ),
+              ],
+            ),
+          ],
           const SizedBox(height: AppSpacing.xl),
           SizedBox(
             width: double.infinity,
