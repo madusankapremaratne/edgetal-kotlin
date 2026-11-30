@@ -6,8 +6,10 @@ import '../features/candidates/candidates_screen.dart';
 import '../features/details/resume_details_screen.dart';
 import '../features/help/help_screen.dart';
 import '../features/import/import_screen.dart';
+import '../features/insights/insights_screen.dart';
 import '../features/jobs/job_detail_screen.dart';
 import '../features/jobs/jobs_screen.dart';
+import '../features/jobs/shortlisted_screen.dart';
 import '../features/models/models_screen.dart';
 import '../features/onboarding/onboarding_screen.dart';
 import '../features/search/search_screen.dart';
@@ -92,6 +94,8 @@ final appRouter = GoRouter(
         return ResumeDetailsScreen(
           resumeId: id,
           highlight: state.uri.queryParameters['q'],
+          matchType: state.uri.queryParameters['type'],
+          matchScore: double.tryParse(state.uri.queryParameters['score'] ?? ''),
         );
       },
     ),
@@ -102,6 +106,16 @@ final appRouter = GoRouter(
         final id = state.pathParameters['id'] ?? '';
         return JobDetailScreen(jobId: id);
       },
+    ),
+    GoRoute(
+      path: '/insights',
+      parentNavigatorKey: _rootKey,
+      builder: (_, _) => const InsightsScreen(),
+    ),
+    GoRoute(
+      path: '/shortlisted',
+      parentNavigatorKey: _rootKey,
+      builder: (_, _) => const ShortlistedScreen(),
     ),
   ],
 );

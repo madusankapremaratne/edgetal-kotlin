@@ -291,8 +291,10 @@ class _JobAiMatchesTab extends ConsumerWidget {
                       if (existingLink != null)
                         AppPill(
                           label: existingLink.stage,
-                          color: AppPalette.privacyEmerald,
-                          background: AppPalette.privacyEmerald.withValues(alpha: 0.12),
+                          color: stageColors[existingLink.stage],
+                          background: (stageColors[existingLink.stage] ??
+                                  AppPalette.privacyEmerald)
+                              .withValues(alpha: 0.12),
                         )
                       else
                         PopupMenuButton<String>(

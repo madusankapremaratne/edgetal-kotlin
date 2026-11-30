@@ -246,10 +246,11 @@ class JobsController extends StateNotifier<JobsState> {
       final jobLinks = newLinks.where((l) => l.jobId == job.id).toList();
       return job.copyWith(
         shortlisted: jobLinks.where((l) => l.stage == kJobStages[0]).length,
-        interviewing: jobLinks.where((l) => l.stage == kJobStages[1]).length,
-        offer: jobLinks.where((l) => l.stage == kJobStages[2]).length,
-        placed: jobLinks.where((l) => l.stage == kJobStages[3]).length,
-        rejected: jobLinks.where((l) => l.stage == kJobStages[4]).length,
+        contacted: jobLinks.where((l) => l.stage == kJobStages[1]).length,
+        interviewing: jobLinks.where((l) => l.stage == kJobStages[2]).length,
+        offer: jobLinks.where((l) => l.stage == kJobStages[3]).length,
+        placed: jobLinks.where((l) => l.stage == kJobStages[4]).length,
+        rejected: jobLinks.where((l) => l.stage == kJobStages[5]).length,
       );
     }).toList();
 

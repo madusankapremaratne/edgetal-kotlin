@@ -25,10 +25,18 @@ class CandidatesScreen extends ConsumerStatefulWidget {
 }
 
 class _CandidatesScreenState extends ConsumerState<CandidatesScreen> {
+  final _filterController = TextEditingController();
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkGuide());
+  }
+
+  @override
+  void dispose() {
+    _filterController.dispose();
+    super.dispose();
   }
 
   Future<void> _checkGuide() async {
@@ -92,6 +100,7 @@ class _CandidatesScreenState extends ConsumerState<CandidatesScreen> {
                 state: state,
                 controller: controller,
                 jobsState: jobsState,
+                filterController: _filterController,
               ),
       ),
     );
@@ -104,11 +113,13 @@ class _CandidatesList extends StatelessWidget {
     required this.state,
     required this.controller,
     required this.jobsState,
+    required this.filterController,
   });
 
   final CandidatesState state;
   final CandidatesController controller;
   final JobsState jobsState;
+  final TextEditingController filterController;
 
   @override
   Widget build(BuildContext context) {
@@ -181,7 +192,7 @@ class _CandidatesList extends StatelessWidget {
             ),
           ),
         ),
-        // 2x2 Card Grid (Page 7 Spec)
+        // 2x2 Card Grid (Page 7 Spec) — each card is a navigation shortcut.
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.only(bottom: AppSpacing.lg),
@@ -190,70 +201,28 @@ class _CandidatesList extends StatelessWidget {
                 Row(
                   children: [
                     Expanded(
-                      child: Container(
-                        padding: const EdgeInsets.all(AppSpacing.md),
-                        decoration: BoxDecoration(
-                          color: AppPalette.softIceBlue,
-                          borderRadius: AppRadius.cardXl,
-                          boxShadow: AppShadow.soft(AppPalette.midnightNavy),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '${state.total}',
-                              style: context.text.headlineMedium?.copyWith(
-                                fontWeight: FontWeight.bold,
-                                color: AppPalette.midnightNavy,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Row(
-                              children: [
-                                const Icon(Icons.groups,
-                                    size: 16, color: AppPalette.midnightNavy),
-                                const SizedBox(width: 4),
-                                Text('Candidates',
-                                    style: context.text.labelSmall?.copyWith(
-                                        color: AppPalette.midnightNavy)),
-                              ],
-                            ),
-                          ],
-                        ),
+                      child: _StatCard(
+                        value: '${state.total}',
+                        label: 'Candidates',
+                        icon: Icons.groups,
+                        color: AppPalette.softIceBlue,
+                        foreground: AppPalette.midnightNavy,
+                        onTap: () {
+                          filterController.clear();
+                          controller.clearFilters();
+                        },
                       ),
                     ),
                     const SizedBox(width: AppSpacing.md),
                     Expanded(
-                      child: Container(
-                        padding: const EdgeInsets.all(AppSpacing.md),
-                        decoration: BoxDecoration(
-                          color: AppPalette.warmGold,
-                          borderRadius: AppRadius.cardXl,
-                          boxShadow: AppShadow.soft(AppPalette.warmGold),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '${state.embeddedCount}',
-                              style: context.text.headlineMedium?.copyWith(
-                                fontWeight: FontWeight.bold,
-                                color: AppPalette.midnightNavy,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Row(
-                              children: [
-                                const Icon(Icons.bolt,
-                                    size: 16, color: AppPalette.midnightNavy),
-                                const SizedBox(width: 4),
-                                Text('Indexed',
-                                    style: context.text.labelSmall?.copyWith(
-                                        color: AppPalette.midnightNavy)),
-                              ],
-                            ),
-                          ],
-                        ),
+                      child: _StatCard(
+                        value: '${state.embeddedCount}',
+                        label: 'Indexed',
+                        icon: Icons.bolt,
+                        color: AppPalette.warmGold,
+                        foreground: AppPalette.midnightNavy,
+                        selected: state.embeddedOnly,
+                        onTap: controller.toggleEmbeddedOnly,
                       ),
                     ),
                   ],
@@ -262,73 +231,26 @@ class _CandidatesList extends StatelessWidget {
                 Row(
                   children: [
                     Expanded(
-                      child: Container(
-                        padding: const EdgeInsets.all(AppSpacing.md),
-                        decoration: BoxDecoration(
-                          color: AppPalette.oceanTeal,
-                          borderRadius: AppRadius.cardXl,
-                          boxShadow: AppShadow.soft(AppPalette.oceanTeal),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '${jobsState.links.map((l) => l.candidateId).toSet().length}',
-                              style: context.text.headlineMedium?.copyWith(
-                                fontWeight: FontWeight.bold,
-                                color: Colors.white,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Row(
-                              children: [
-                                const Icon(Icons.star, size: 16, color: Colors.white),
-                                const SizedBox(width: 4),
-                                Text('Shortlisted',
-                                    style: context.text.labelSmall
-                                        ?.copyWith(color: Colors.white)),
-                              ],
-                            ),
-                          ],
-                        ),
+                      child: _StatCard(
+                        value:
+                            '${jobsState.links.map((l) => l.candidateId).toSet().length}',
+                        label: 'Shortlisted',
+                        icon: Icons.star,
+                        color: AppPalette.oceanTeal,
+                        foreground: Colors.white,
+                        onTap: () => context.push('/shortlisted'),
                       ),
                     ),
                     const SizedBox(width: AppSpacing.md),
                     Expanded(
-                      child: Container(
-                        padding: const EdgeInsets.all(AppSpacing.md),
-                        decoration: BoxDecoration(
-                          color: context.scheme.surface,
-                          borderRadius: AppRadius.cardXl,
-                          border: Border.all(
-                            color: context.colors.borderStrong,
-                            width: 1.5,
-                          ),
-                          boxShadow: AppShadow.soft(context.colors.brand),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '18ms',
-                              style: context.text.headlineMedium?.copyWith(
-                                fontWeight: FontWeight.bold,
-                                color: context.colors.textPrimary,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Row(
-                              children: [
-                                Icon(Icons.speed,
-                                    size: 16, color: context.colors.textPrimary),
-                                const SizedBox(width: 4),
-                                Text('Benchmarks',
-                                    style: context.text.labelSmall?.copyWith(
-                                        color: context.colors.textPrimary)),
-                              ],
-                            ),
-                          ],
-                        ),
+                      child: _StatCard(
+                        value: '18ms',
+                        label: 'Benchmarks',
+                        icon: Icons.speed,
+                        color: context.scheme.surface,
+                        foreground: context.colors.textPrimary,
+                        borderColor: context.colors.borderStrong,
+                        onTap: () => context.push('/insights'),
                       ),
                     ),
                   ],
@@ -341,6 +263,7 @@ class _CandidatesList extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.only(bottom: AppSpacing.lg),
             child: TextField(
+              controller: filterController,
               onChanged: controller.setFilter,
               decoration: const InputDecoration(
                 hintText: 'Filter by name, skill or role',
@@ -524,6 +447,82 @@ class _CandidateCard extends StatelessWidget {
             icon: Icon(Icons.delete_outline, color: context.colors.textMuted),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// A home stat tile that doubles as a navigation shortcut — tapping it jumps
+/// to the relevant screen (or toggles a filter in place).
+class _StatCard extends StatelessWidget {
+  const _StatCard({
+    required this.value,
+    required this.label,
+    required this.icon,
+    required this.color,
+    required this.foreground,
+    required this.onTap,
+    this.borderColor,
+    this.selected = false,
+  });
+
+  final String value;
+  final String label;
+  final IconData icon;
+  final Color color;
+  final Color foreground;
+  final Color? borderColor;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      borderRadius: AppRadius.cardXl,
+      child: InkWell(
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onTap();
+        },
+        borderRadius: AppRadius.cardXl,
+        child: Container(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: AppRadius.cardXl,
+            boxShadow: AppShadow.soft(color),
+            border: Border.all(
+              color: selected ? foreground : (borderColor ?? Colors.transparent),
+              width: selected ? 2 : (borderColor != null ? 1.5 : 0),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    value,
+                    style: context.text.headlineMedium
+                        ?.copyWith(fontWeight: FontWeight.bold, color: foreground),
+                  ),
+                  if (selected)
+                    Icon(Icons.check_circle, size: 16, color: foreground),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  Icon(icon, size: 16, color: foreground),
+                  const SizedBox(width: 4),
+                  Text(label, style: context.text.labelSmall?.copyWith(color: foreground)),
+                ],
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

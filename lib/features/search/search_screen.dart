@@ -5,7 +5,9 @@ import 'package:go_router/go_router.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/theme_x.dart';
 import '../../core/widgets/app_widgets.dart';
+import '../shared/match_explanation.dart';
 import '../shared/page_scaffold.dart';
+import '../shared/shortlist_sheet.dart';
 import 'account_gate_modal.dart';
 import 'search_controller.dart';
 
@@ -235,19 +237,22 @@ class _ResultMeta extends StatelessWidget {
   }
 }
 
-class _ResultCard extends StatelessWidget {
+class _ResultCard extends ConsumerWidget {
   const _ResultCard({required this.result});
   final SearchResultUi result;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final pct = (result.result.similarityScore * 100).round();
     final resume = result.resume;
     return AppCard(
       onTap: resume == null
           ? null
           : () => context.push(
-                '/candidate/${resume.id}?q=${Uri.encodeComponent(result.result.segmentText)}',
+                '/candidate/${resume.id}'
+                '?q=${Uri.encodeComponent(result.result.segmentText)}'
+                '&type=${Uri.encodeComponent(result.result.segmentType)}'
+                '&score=${result.result.similarityScore}',
               ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -261,6 +266,15 @@ class _ResultCard extends StatelessWidget {
                 ),
               ),
               _MatchBadge(pct: pct),
+              if (resume != null) ...[
+                const SizedBox(width: AppSpacing.sm),
+                IconButton(
+                  tooltip: 'Add to shortlist',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => showAddToShortlistSheet(context, ref, resume),
+                  icon: Icon(Icons.star_outline, color: context.colors.textMuted),
+                ),
+              ],
             ],
           ),
           const SizedBox(height: AppSpacing.sm),
@@ -275,6 +289,15 @@ class _ResultCard extends StatelessWidget {
             maxLines: 3,
             overflow: TextOverflow.ellipsis,
             style: context.text.bodyMedium,
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            matchExplanation(
+              segmentType: result.result.segmentType,
+              segmentText: result.result.segmentText,
+              similarityScore: result.result.similarityScore,
+            ),
+            style: context.text.bodySmall?.copyWith(color: context.colors.textMuted),
           ),
         ],
       ),

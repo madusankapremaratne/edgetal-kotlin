@@ -135,34 +135,35 @@ class _JobCard extends StatelessWidget {
               ),
             ],
             const SizedBox(height: AppSpacing.md),
-            Row(
+            Wrap(
+              spacing: 12,
+              runSpacing: 6,
               children: [
                 _StageDot(
                   color: AppPalette.oceanTeal,
                   label: '${job.shortlisted} shortlisted',
                 ),
-                const SizedBox(width: 12),
+                _StageDot(
+                  color: AppPalette.indigo500,
+                  label: '${job.contacted} contacted',
+                ),
                 _StageDot(
                   color: AppPalette.warmGold,
                   label: '${job.interviewing} interviewing',
                 ),
-                const SizedBox(width: 12),
                 _StageDot(
                   color: AppPalette.vibrantAmber,
                   label: '${job.offer} offer',
                 ),
-                const SizedBox(width: 12),
                 _StageDot(
                   color: AppPalette.privacyEmerald,
                   label: '${job.placed} placed',
                 ),
-                if (job.rejected > 0) ...[
-                  const SizedBox(width: 12),
+                if (job.rejected > 0)
                   _StageDot(
                     color: AppPalette.red500,
                     label: '${job.rejected} rejected',
                   ),
-                ],
               ],
             ),
           ],
