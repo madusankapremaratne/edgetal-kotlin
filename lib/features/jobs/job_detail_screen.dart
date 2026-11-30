@@ -50,10 +50,7 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen>
     final jobLinks = jobsState.links.where((l) => l.jobId == widget.jobId).toList();
 
     return PageScaffold(
-      title: job?.title ?? 'Job Role Not Found',
-      subtitle: job == null
-          ? null
-          : '${job.company} · ${job.location} (${job.employmentType})',
+      title: '',
       leading: IconButton(
         icon: const Icon(Icons.arrow_back),
         onPressed: () => Navigator.pop(context),
@@ -83,7 +80,15 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen>
       body: job == null
           ? const Center(child: Text('Job not found'))
           : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Text(job.title, style: context.text.headlineSmall),
+                const SizedBox(height: 2),
+                Text(
+                  '${job.company} · ${job.location} (${job.employmentType})',
+                  style: context.text.bodyMedium,
+                ),
+                const SizedBox(height: AppSpacing.lg),
                 TabBar(
                   controller: _tabController,
                   tabs: [
