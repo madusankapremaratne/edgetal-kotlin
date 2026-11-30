@@ -375,7 +375,6 @@ class _CandidateCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final skills = resume.skillList.take(4).toList();
     return AppCard(
       onTap: onTap,
       child: Row(
@@ -423,19 +422,14 @@ class _CandidateCard extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(resume.category, style: context.text.bodySmall),
                 ],
-                if (skills.isNotEmpty) ...[
-                  const SizedBox(height: AppSpacing.md),
-                  Wrap(
-                    spacing: AppSpacing.sm,
-                    runSpacing: AppSpacing.sm,
-                    children: [
-                      for (final s in skills) AppPill(label: s),
-                      if (resume.skillList.length > skills.length)
-                        AppPill(
-                          label: '+${resume.skillList.length - skills.length}',
-                          color: context.colors.textMuted,
-                        ),
-                    ],
+                if (resume.summary.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    resume.summary,
+                    style: context.text.bodySmall
+                        ?.copyWith(color: context.colors.textSecondary),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ],
               ],
