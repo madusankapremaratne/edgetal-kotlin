@@ -33,7 +33,11 @@ class EmbedderChannel(private val context: Context) {
                     try {
                         val dim = ensureEmbedder()
                         main.post { result.success(dim) }
-                    } catch (e: Exception) {
+                    } catch (e: Throwable) {
+                        // Catches UnsatisfiedLinkError too (e.g. the native MediaPipe
+                        // .so missing on this ABI) — must reach Dart as a
+                        // PlatformException so NativeEmbeddingProvider can fall back,
+                        // instead of crashing this background thread's process.
                         main.post { result.error("INIT_FAILED", e.message, null) }
                     }
                 }
@@ -49,7 +53,7 @@ class EmbedderChannel(private val context: Context) {
                                 .floatEmbedding()
                             val normalized = normalize(raw).map { it.toDouble() }
                             main.post { result.success(normalized) }
-                        } catch (e: Exception) {
+                        } catch (e: Throwable) {
                             main.post { result.error("EMBED_FAILED", e.message, null) }
                         }
                     }
