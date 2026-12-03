@@ -26,7 +26,7 @@ class JobsScreen extends ConsumerWidget {
         AppGradientButton(
           onPressed: () => _showAddJobDialog(context, ref),
           icon: Icons.add,
-          label: '+ New job',
+          label: 'New job',
         ),
       ],
       scrollableBody: true,

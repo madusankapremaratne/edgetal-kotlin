@@ -12,6 +12,7 @@ import '../../core/widgets/feature_guide_overlay.dart';
 import '../../data/models/job_candidate_link.dart';
 import '../../data/models/resume.dart';
 import '../../domain/guide/in_app_guide_service.dart';
+import '../duplicates/duplicates_controller.dart';
 import '../jobs/jobs_controller.dart';
 import '../jobs/stage_colors.dart';
 import '../shared/page_scaffold.dart';
@@ -77,6 +78,7 @@ class _CandidatesScreenState extends ConsumerState<CandidatesScreen> {
     final state = ref.watch(candidatesControllerProvider);
     final controller = ref.read(candidatesControllerProvider.notifier);
     final jobsState = ref.watch(jobsControllerProvider);
+    final duplicateCount = ref.watch(duplicatesControllerProvider).pairs.length;
     // Kicks off the one-time embedder reconciliation (offline → on-device).
     ref.watch(startupReconcileProvider);
 
@@ -100,6 +102,7 @@ class _CandidatesScreenState extends ConsumerState<CandidatesScreen> {
                 state: state,
                 controller: controller,
                 jobsState: jobsState,
+                duplicateCount: duplicateCount,
                 filterController: _filterController,
               ),
       ),
@@ -113,12 +116,14 @@ class _CandidatesList extends StatelessWidget {
     required this.state,
     required this.controller,
     required this.jobsState,
+    required this.duplicateCount,
     required this.filterController,
   });
 
   final CandidatesState state;
   final CandidatesController controller;
   final JobsState jobsState;
+  final int duplicateCount;
   final TextEditingController filterController;
 
   @override
@@ -259,6 +264,32 @@ class _CandidatesList extends StatelessWidget {
             ),
           ),
         ),
+        if (duplicateCount > 0)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+              child: AppCard(
+                onTap: () => context.push('/duplicates'),
+                color: context.colors.warning.withValues(alpha: 0.1),
+                borderColor: context.colors.warning.withValues(alpha: 0.4),
+                child: Row(
+                  children: [
+                    Icon(Icons.fact_check_outlined, color: context.colors.warning),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: Text(
+                        duplicateCount == 1
+                            ? '1 possible duplicate found'
+                            : '$duplicateCount possible duplicates found',
+                        style: context.text.titleSmall,
+                      ),
+                    ),
+                    const Icon(Icons.chevron_right),
+                  ],
+                ),
+              ),
+            ),
+          ),
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.only(bottom: AppSpacing.lg),

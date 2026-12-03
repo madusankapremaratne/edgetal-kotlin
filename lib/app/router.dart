@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../features/backup/backup_screen.dart';
 import '../features/candidates/candidates_screen.dart';
 import '../features/details/resume_details_screen.dart';
+import '../features/duplicates/duplicates_screen.dart';
 import '../features/help/help_screen.dart';
 import '../features/import/import_screen.dart';
 import '../features/insights/insights_screen.dart';
@@ -116,6 +117,11 @@ final appRouter = GoRouter(
       path: '/shortlisted',
       parentNavigatorKey: _rootKey,
       builder: (_, _) => const ShortlistedScreen(),
+    ),
+    GoRoute(
+      path: '/duplicates',
+      parentNavigatorKey: _rootKey,
+      builder: (_, _) => const DuplicatesScreen(),
     ),
   ],
 );

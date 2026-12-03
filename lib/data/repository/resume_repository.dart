@@ -74,6 +74,26 @@ class ResumeRepository {
     await _db.persistEmbeddings();
   }
 
+  /// Merges [discard] into [keep]: any field left blank on [keep] is filled
+  /// in from [discard], [keep]'s id/resumeId/embeddings are preserved, and
+  /// [discard] is deleted. Returns the merged (and now persisted) resume.
+  Future<Resume> mergeResumes(Resume keep, Resume discard) async {
+    final merged = keep.copyWith(
+      email: keep.email.isNotEmpty ? null : discard.email,
+      phoneNumber: keep.phoneNumber.isNotEmpty ? null : discard.phoneNumber,
+      summary: keep.summary.isNotEmpty ? null : discard.summary,
+      skills: keep.skills.isNotEmpty ? null : discard.skills,
+      experience: keep.experience.isNotEmpty ? null : discard.experience,
+      education: keep.education.isNotEmpty ? null : discard.education,
+      certifications:
+          keep.certifications.isNotEmpty ? null : discard.certifications,
+      category: keep.category.isNotEmpty ? null : discard.category,
+    );
+    await insertOrUpdateResume(merged);
+    await deleteResume(discard.id);
+    return merged;
+  }
+
   Future<List<Resume>> searchResumesByKeyword(String keyword) async {
     final k = keyword.toLowerCase();
     return _db.resumes

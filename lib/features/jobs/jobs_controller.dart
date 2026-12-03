@@ -257,6 +257,29 @@ class JobsController extends StateNotifier<JobsState> {
     state = state.copyWith(jobs: updatedJobs, links: newLinks);
   }
 
+  /// Re-points every pipeline link for [oldCandidateId] to [newCandidateId].
+  ///
+  /// Used when two candidate records are merged (duplicate detection) so the
+  /// discarded candidate's job-pipeline history survives under the kept one.
+  /// If both candidates were already linked to the same job, the newer entry
+  /// wins and the stale one is dropped instead of creating a duplicate link.
+  void repointCandidateId(String oldCandidateId, String newCandidateId) {
+    if (oldCandidateId == newCandidateId) return;
+    final byJobAndCandidate = <String, JobCandidateLink>{};
+    for (final link in state.links) {
+      final candidateId =
+          link.candidateId == oldCandidateId ? newCandidateId : link.candidateId;
+      final key = '${link.jobId}::$candidateId';
+      final existing = byJobAndCandidate[key];
+      if (existing == null || link.updatedAt.isAfter(existing.updatedAt)) {
+        byJobAndCandidate[key] = candidateId == link.candidateId
+            ? link
+            : link.copyWith(candidateId: candidateId);
+      }
+    }
+    _recalculateStageCounts(byJobAndCandidate.values.toList());
+  }
+
   void deleteJob(String jobId) {
     final updatedJobs = state.jobs.where((j) => j.id != jobId).toList();
     final updatedLinks = state.links.where((l) => l.jobId != jobId).toList();
