@@ -139,7 +139,7 @@ class _BackupScreenState extends State<BackupScreen> {
                   const SizedBox(width: AppSpacing.md),
                   Expanded(
                     child: Text(
-                      '✓ Export complete — saved to local Files',
+                      'Export complete — saved to local Files',
                       style: context.text.labelLarge?.copyWith(
                         color: AppPalette.privacyEmerald,
                         fontWeight: FontWeight.bold,
