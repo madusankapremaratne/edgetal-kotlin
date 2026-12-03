@@ -1,3 +1,7 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -5,22 +9,37 @@ import 'package:go_router/go_router.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/theme_x.dart';
 import '../../core/widgets/app_widgets.dart';
+import '../../data/models/job.dart';
 import '../../data/models/resume.dart';
+import '../jobs/jobs_controller.dart';
+import '../jobs/stage_colors.dart';
+import '../shared/match_explanation.dart';
 import '../shared/page_scaffold.dart';
+import '../shared/shortlist_sheet.dart';
 import 'analysis_sheet.dart';
 import 'details_controller.dart';
+import 'edit_candidate_sheet.dart';
 
 class ResumeDetailsScreen extends ConsumerWidget {
-  const ResumeDetailsScreen({super.key, required this.resumeId, this.highlight});
+  const ResumeDetailsScreen({
+    super.key,
+    required this.resumeId,
+    this.highlight,
+    this.matchType,
+    this.matchScore,
+  });
 
   final int resumeId;
   final String? highlight;
+  final String? matchType;
+  final double? matchScore;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(
       detailsControllerProvider((id: resumeId, highlight: highlight)),
     );
+    final jobsState = ref.watch(jobsControllerProvider);
 
     return PageScaffold(
       title: 'Candidate profile',
@@ -28,6 +47,14 @@ class ResumeDetailsScreen extends ConsumerWidget {
         onPressed: () => context.pop(),
         icon: const Icon(Icons.arrow_back),
       ),
+      actions: [
+        if (state.resume != null)
+          IconButton(
+            tooltip: 'Edit candidate',
+            onPressed: () => showEditCandidateSheet(context, ref, state.resume!),
+            icon: const Icon(Icons.edit_outlined),
+          ),
+      ],
       scrollableBody: true,
       body: AnimatedSwitcher(
         duration: const Duration(milliseconds: 260),
@@ -50,7 +77,25 @@ class ResumeDetailsScreen extends ConsumerWidget {
                 message: state.error,
               );
             }
-            return _Profile(resume: state.resume!, highlight: state.highlight);
+            final candidateId = state.resume!.id.toString();
+            final pipelineEntries = [
+              for (final link in jobsState.links)
+                if (link.candidateId == candidateId)
+                  (
+                    jobTitle: jobsState.jobs.cast<JobRole?>().firstWhere(
+                          (j) => j?.id == link.jobId,
+                          orElse: () => null,
+                        )?.title ?? 'Unknown job',
+                    stage: link.stage,
+                  ),
+            ];
+            return _Profile(
+              resume: state.resume!,
+              highlight: state.highlight,
+              matchType: matchType,
+              matchScore: matchScore,
+              pipelineEntries: pipelineEntries,
+            );
           },
         ),
       ),
@@ -59,14 +104,29 @@ class ResumeDetailsScreen extends ConsumerWidget {
 }
 
 class _Profile extends StatelessWidget {
-  const _Profile({required this.resume, required this.highlight});
+  const _Profile({
+    required this.resume,
+    required this.highlight,
+    required this.matchType,
+    required this.matchScore,
+    required this.pipelineEntries,
+  });
   final Resume resume;
   final String? highlight;
+  final String? matchType;
+  final double? matchScore;
+  final List<({String jobTitle, String stage})> pipelineEntries;
 
   @override
   Widget build(BuildContext context) {
     final sections = <Widget>[
-      _HeaderCard(resume: resume),
+      _HeaderCard(resume: resume, pipelineEntries: pipelineEntries),
+      if (matchType != null && matchScore != null && (highlight?.isNotEmpty ?? false))
+        _WhyThisMatch(
+          segmentType: matchType!,
+          segmentText: highlight!,
+          similarityScore: matchScore!,
+        ),
       if (resume.summary.isNotEmpty)
         _Section(
           title: 'Summary',
@@ -118,12 +178,49 @@ class _Profile extends StatelessWidget {
   }
 }
 
-class _HeaderCard extends StatelessWidget {
-  const _HeaderCard({required this.resume});
-  final Resume resume;
+class _WhyThisMatch extends StatelessWidget {
+  const _WhyThisMatch({
+    required this.segmentType,
+    required this.segmentText,
+    required this.similarityScore,
+  });
+  final String segmentType;
+  final String segmentText;
+  final double similarityScore;
 
   @override
   Widget build(BuildContext context) {
+    return AppCard(
+      color: context.colors.brandSubtle,
+      borderColor: context.colors.brand.withValues(alpha: 0.3),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.insights_outlined, size: 18, color: context.colors.brand),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Text(
+              matchExplanation(
+                segmentType: segmentType,
+                segmentText: segmentText,
+                similarityScore: similarityScore,
+              ),
+              style: context.text.bodySmall?.copyWith(color: context.colors.onBrandSubtle),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HeaderCard extends ConsumerWidget {
+  const _HeaderCard({required this.resume, required this.pipelineEntries});
+  final Resume resume;
+  final List<({String jobTitle, String stage})> pipelineEntries;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
     return AppCard(
       padding: const EdgeInsets.all(AppSpacing.xl),
       child: Column(
@@ -151,6 +248,23 @@ class _HeaderCard extends StatelessWidget {
                 _ContactBit(icon: Icons.phone_outlined, text: resume.phoneNumber),
             ],
           ),
+          if (pipelineEntries.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.md),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
+              children: [
+                for (final entry in pipelineEntries)
+                  AppPill(
+                    label: '${entry.jobTitle} · ${entry.stage}',
+                    color: stageColors[entry.stage],
+                    background: (stageColors[entry.stage] ?? context.colors.border)
+                        .withValues(alpha: 0.12),
+                  ),
+              ],
+            ),
+          ],
           const SizedBox(height: AppSpacing.xl),
           SizedBox(
             width: double.infinity,
@@ -159,6 +273,26 @@ class _HeaderCard extends StatelessWidget {
               icon: Icons.auto_awesome,
               label: 'Analyse fit with AI',
             ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => showAddToShortlistSheet(context, ref, resume),
+                  icon: const Icon(Icons.star_outline, size: 18),
+                  label: const Text('Shortlist'),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => _exportResume(context, resume),
+                  icon: const Icon(Icons.ios_share, size: 18),
+                  label: const Text('Export'),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: AppSpacing.sm),
           Row(
@@ -174,6 +308,31 @@ class _HeaderCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+
+  /// Lets the recruiter pick where to save the export via the OS "Save As"
+  /// dialog, rather than writing into the app's private sandbox — a location
+  /// they'd have no ordinary way to find or open afterwards.
+  Future<void> _exportResume(BuildContext context, Resume resume) async {
+    final safeName = resume.fullName
+        .trim()
+        .replaceAll(RegExp(r'[^A-Za-z0-9_\- ]+'), '')
+        .replaceAll(' ', '_');
+    final bytes = Uint8List.fromList(
+      utf8.encode(const JsonEncoder.withIndent('  ').convert(resume.toJson())),
+    );
+    final savedPath = await FilePicker.platform.saveFile(
+      dialogTitle: 'Export ${resume.fullName}',
+      fileName: '${safeName}_${resume.id}.json',
+      type: FileType.custom,
+      allowedExtensions: ['json'],
+      bytes: bytes,
+    );
+
+    if (!context.mounted || savedPath == null) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Exported ${resume.fullName}')),
     );
   }
 }

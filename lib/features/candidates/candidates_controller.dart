@@ -10,6 +10,7 @@ class CandidatesState {
     this.resumes = const [],
     this.embeddingCount = 0,
     this.filter = '',
+    this.embeddedOnly = false,
     this.error,
   });
 
@@ -17,15 +18,18 @@ class CandidatesState {
   final List<Resume> resumes;
   final int embeddingCount;
   final String filter;
+  final bool embeddedOnly;
   final String? error;
 
   int get total => resumes.length;
   int get embeddedCount => resumes.where((r) => r.isEmbedded).length;
 
   List<Resume> get visible {
-    if (filter.trim().isEmpty) return resumes;
+    var list = resumes;
+    if (embeddedOnly) list = list.where((r) => r.isEmbedded).toList();
+    if (filter.trim().isEmpty) return list;
     final q = filter.toLowerCase();
-    return resumes
+    return list
         .where((r) =>
             r.fullName.toLowerCase().contains(q) ||
             r.skills.toLowerCase().contains(q) ||
@@ -38,6 +42,7 @@ class CandidatesState {
     List<Resume>? resumes,
     int? embeddingCount,
     String? filter,
+    bool? embeddedOnly,
     String? error,
   }) {
     return CandidatesState(
@@ -45,6 +50,7 @@ class CandidatesState {
       resumes: resumes ?? this.resumes,
       embeddingCount: embeddingCount ?? this.embeddingCount,
       filter: filter ?? this.filter,
+      embeddedOnly: embeddedOnly ?? this.embeddedOnly,
       error: error,
     );
   }
@@ -73,6 +79,11 @@ class CandidatesController extends StateNotifier<CandidatesState> {
   }
 
   void setFilter(String value) => state = state.copyWith(filter: value);
+
+  void toggleEmbeddedOnly() =>
+      state = state.copyWith(embeddedOnly: !state.embeddedOnly);
+
+  void clearFilters() => state = state.copyWith(filter: '', embeddedOnly: false);
 
   Future<void> delete(int id) async {
     await _repo.deleteResume(id);

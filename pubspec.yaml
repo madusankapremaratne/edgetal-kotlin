@@ -56,3 +56,4 @@ flutter:
   assets:
     - assets/data/
     - assets/logos/
+    - assets/templates/

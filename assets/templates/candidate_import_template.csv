@@ -1,0 +1,2 @@
+name,email,phone,category,summary,skills,experience,education,certifications
+Jane Doe,jane.doe@example.com,+1 555 0100,Backend Engineer,"Backend engineer with 6 years building distributed systems.","Java, Kotlin, Kafka, Kubernetes","Senior Backend Engineer at Acme Corp (2019-Present)","B.Sc. Computer Science, State University","AWS Certified Solutions Architect"

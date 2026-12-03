@@ -55,7 +55,11 @@ class LlmChannel(private val context: Context) {
                             main.post {
                                 result.success(mapOf("ready" to true, "backend" to activeBackend))
                             }
-                        } catch (e: Exception) {
+                        } catch (e: Throwable) {
+                            // Throwable, not Exception: a missing native .so for this
+                            // device/ABI surfaces as UnsatisfiedLinkError (an Error),
+                            // which would otherwise escape this catch and crash the
+                            // whole app instead of letting Dart fall back gracefully.
                             main.post { result.error("LLM_INIT_FAILED", e.message, null) }
                         }
                     }
@@ -77,7 +81,7 @@ class LlmChannel(private val context: Context) {
                                     session.generateResponse()
                                 }
                             main.post { result.success(response) }
-                        } catch (e: Exception) {
+                        } catch (e: Throwable) {
                             main.post { result.error("LLM_GEN_FAILED", e.message, null) }
                         }
                     }
@@ -105,7 +109,7 @@ class LlmChannel(private val context: Context) {
                     .build()
                 inference = LlmInference.createFromOptions(context, gpuOptions)
                 return "GPU"
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 inference = null
             }
         }

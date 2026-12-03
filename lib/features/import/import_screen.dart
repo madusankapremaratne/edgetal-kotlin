@@ -16,6 +16,8 @@ import 'import_controller.dart';
 /// Whether folder import (local or cloud) is available on this platform.
 bool get _folderImportAvailable => ImportController.isFolderImportSupported;
 
+const _templateAssetPath = 'assets/templates/candidate_import_template.csv';
+
 class ImportScreen extends ConsumerStatefulWidget {
   const ImportScreen({super.key});
 
@@ -529,6 +531,21 @@ class _ReindexCard extends StatelessWidget {
 class _FormatsCard extends StatelessWidget {
   const _FormatsCard();
 
+  Future<void> _downloadTemplate(BuildContext context) async {
+    final bytes = (await rootBundle.load(_templateAssetPath)).buffer.asUint8List();
+    final savedPath = await FilePicker.platform.saveFile(
+      dialogTitle: 'Save import template',
+      fileName: 'candidate_import_template.csv',
+      type: FileType.custom,
+      allowedExtensions: ['csv'],
+      bytes: bytes,
+    );
+    if (!context.mounted || savedPath == null) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Template saved')),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return AppCard(
@@ -543,6 +560,12 @@ class _FormatsCard extends StatelessWidget {
             '2. Cloud Folder — Google Drive, OneDrive, or iCloud Drive\n'
             '3. CSV Dataset — Local .csv file or remote web URL link',
             style: context.text.bodySmall,
+          ),
+          const SizedBox(height: AppSpacing.md),
+          OutlinedButton.icon(
+            onPressed: () => _downloadTemplate(context),
+            icon: const Icon(Icons.download_outlined, size: 18),
+            label: const Text('Download standardized CSV template'),
           ),
           const SizedBox(height: AppSpacing.md),
           Row(
